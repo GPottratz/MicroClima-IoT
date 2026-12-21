@@ -1,9 +1,5 @@
 const { createClient } = require('redis');
-
-// Configura a URL de conexão baseada no ambiente
-const redisUrl = process.env.NODE_ENV === 'production'
-    ? 'redis://cache-redis:6379'
-    : 'redis://localhost:6379';
+const { redisUrl } = require("../config/conexoes");
 
 const redisClient = createClient({ url: redisUrl });
 

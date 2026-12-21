@@ -1,0 +1,17 @@
+{
+  "name": "saas-gerenciamento-estufas",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "npm-run-all servidor-front-end servico-mqtt websocket",
+    "servidor-front-end": "nodemon ./servidor-front-end/servidor.js",
+    "servico-mqtt": "nodemon ./servico-mqtt/mqtt-worker.js",
+    "websocket": "nodemon ./websocket/servidor.js"
+  },
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "npm-run-all": "^4.1.5"
+  }
+}

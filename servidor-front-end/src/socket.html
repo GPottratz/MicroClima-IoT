@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoramento IoT - Estufa</title>
+
+    <!-- Importa a biblioteca do Socket.IO Client via CDN -->
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+</head>
+<body>
+    <h1>Painel de Controle da Estufa</h1>
+    <div id="status-conexao">Conectando ao servidor...</div>
+
+    <script>
+        // 1. Defina o ID do usuário que está logado no navegador (exemplo: id 1)
+        const ID_USUARIO_LOGADO = 1;
+
+        // 2. Conecta ao servidor HTTPS com Socket.IO na porta 3000
+        const socket = io("https://localhost:80", {
+            query: { userId: ID_USUARIO_LOGADO },transports: ["websocket", "polling"],
+            // Permite conectar mesmo se estiver usando certificado SSL autoassinado local
+            rejectUnauthorized: false 
+        });
+
+        // Evento: Confirmar que o navegador se conectou com sucesso
+        socket.on("connect", () => {
+            console.log("⚡ Conectado ao servidor via WebSocket! ID da sessão:", socket.id);
+            document.getElementById("status-conexao").innerText = " Status: Conectado ao vivo";
+        });
+
+        // =========================================================================
+        // LISTENER 1: EVENTO DE VÍNCULO DO DISPOSITIVO (ALERT)
+        // =========================================================================
+        socket.on("dispositivo_vinculado", (resposta) => {
+            console.log("Notificação recebida:", resposta);
+
+            if (resposta.sucesso) {
+                // EXIBE O ALERT SOLICITADO
+                alert(`✅ SUCESSO!\n\n${resposta.mensagem}\nDispositivo: ${resposta.dispositivo.codigo_serial}`);
+            } else {
+                alert(`❌ ERRO NO VÍNCULO!\n\n${resposta.mensagem}`);
+            }
+        });
+
+        // =========================================================================
+        // LISTENER 2: EVENTO DE STATUS DA IRRIGAÇÃO (ALERT)
+        // =========================================================================
+        socket.on("status_irrigacao", (dados) => {
+            console.log("Atualização de Irrigação:", dados);
+
+            if (dados.estado === "ATIVADO") {
+                alert(`💧 IRRIGAÇÃO INICIADA!\n\nSensor: ${dados.codigo_serial}\nDuração: ${dados.duracao_segundos} segundos.`);
+            } else {
+                alert(`⏹️ IRRIGAÇÃO ENCERRADA!\n\nSensor: ${dados.codigo_serial}`);
+            }
+        });
+
+        // =========================================================================
+        // LISTENER 3: EVENTO DE TELEMETRIA EM TEMPO REAL (Log no console)
+        // =========================================================================
+        socket.on("nova_leitura", (leitura) => {
+            console.log(`📊 Leitura [${leitura.codigo_serial}]: Temp: ${leitura.temperatura}°C | Umidade: ${leitura.umidade}%`);
+        });
+
+        // Tratamento de erros de conexão
+        socket.on("connect_error", (err) => {
+            console.error("Erro na conexão com WebSocket:", err.message);
+            document.getElementById("status-conexao").innerText = " Status: Erro na conexão";
+        });
+    </script>
+</body>
+</html>

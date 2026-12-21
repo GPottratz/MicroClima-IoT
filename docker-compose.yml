@@ -17,32 +17,87 @@ services:
     container_name: saas-mosquitto
     restart: always
     ports:
-      - "8883:8883" # Porta padrão do MQTT para os sensores se conectarem
+      - "8885:8883" # Porta padrão do MQTT para os sensores se conectarem
     volumes:
       - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf
       - ./mosquitto/config/passwordfile:/mosquitto/config/passwordfile
       - ./mosquitto/certs:/mosquitto/certs:ro
       - ./mosquitto/data:/mosquitto/data
       - ./mosquitto/log:/mosquitto/log
+      - ./mosquitto/config/aclfile:/mosquitto/config/aclfile
     networks:
       - rede-saas
   servidor-front-end:
     build: ./servidor-front-end 
     container_name: servidor-front-end
+    profiles: ["apps"]
+    env_file:
+      - ./servidor-front-end/.env
+    environment:
+      APP_RUNTIME: docker
+      PORT: 80
+      TLS_ENABLED: "false"
+      COOKIE_SECURE: "false"
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:8080}
+      WEBSOCKET_PUBLIC_URL: ${WEBSOCKET_PUBLIC_URL:-http://localhost:3001}
     ports:
       - "8080:80" 
     restart: always
+    depends_on:
+      - cache-redis
+      - broker-mqtt
+      - relacional
+      - nao-relacional
     networks:
       - rede-saas 
+
+  mqtt-worker:
+    build: ./servico-mqtt
+    container_name: mqtt-worker
+    profiles: ["apps"]
+    restart: always
+    env_file:
+      - ./servico-mqtt/.env
+    environment:
+      APP_RUNTIME: docker
+    depends_on:
+      - cache-redis
+      - broker-mqtt
+      - relacional
+    networks:
+      - rede-saas
+
+  websocket:
+    build: ./websocket
+    container_name: websocket
+    profiles: ["apps"]
+    restart: always
+    env_file:
+      - ./servidor-front-end/.env
+    environment:
+      APP_RUNTIME: docker
+      PORT: 3001
+      TLS_ENABLED: "true"
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-https://localhost:8080}
+      TLS_KEY_PATH: /cert/key.pem
+      TLS_CERT_PATH: /cert/cert.pem
+    volumes:
+      - ./servidor-front-end/cert:/cert:ro
+    ports:
+      - "3001:3001"
+    depends_on:
+      - cache-redis
+    networks:
+      - rede-saas
 
   relacional:
     image: postgres:16-alpine
     container_name: postgres-db
     restart: always
     environment:
-     POSTGRES_USER: "guilherme28"
-     POSTGRES_PASSWORD: "deiKwecu9JJ20wosT5dkwowP09JKwks79"
-     POSTGRES_DB: "saas_estufas"
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - ./dados-postgres-novo:/var/lib/postgresql/data
     ports:

@@ -3,549 +3,1782 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GreenSaaS - Gerenciamento por Estufas</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <title>Painel de Monitoramento - Estufas Inteligentes</title>
+    <script src="/runtime-config.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/chart.umd.js"></script>
     
     <style>
+        /* ==========================================================================
+           1. TEMA, VARIÁVEIS E RESET (DESIGN LIMPO E MODERNO)
+           ========================================================================== */
         :root {
-            --bg-primary: #121824;
-            --bg-sidebar: #1a2333;
-            --bg-card: #1f2b3e;
-            --accent-green: #10b981;
-            --accent-blue: #3b82f6;
-            --accent-orange: #f59e0b;
-            --accent-purple: #a855f7;
-            --accent-red: #ef4444;
-            --text-main: #f3f4f6;
-            --text-muted: #9ca3af;
-            --border-color: #2e3d54;
+            --bg-body: #f8fafc;
+            --bg-sidebar: #0f172a;
+            --bg-card: #ffffff;
+            --border-color: #e2e8f0;
+            
+            --primary: #10b981;
+            --primary-hover: #059669;
+            --primary-light: #ecfdf5;
+            
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --text-white: #f8fafc;
+            
+            --temp-color: #ef4444;
+            --umid-color: #3b82f6;
+            --online-color: #10b981;
+            --offline-color: #f43f5e;
+            
+            --sidebar-width: 260px;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+            --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1);
         }
 
         * {
+            box-sizing: border-box;
             margin: 0;
             padding: 0;
-            box-sizing: border-box;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
 
         body {
-            background-color: var(--bg-primary);
+            background-color: var(--bg-body);
             color: var(--text-main);
             display: flex;
-            height: 100vh;
-            overflow: hidden;
+            min-height: 100vh;
         }
 
-        /* --- MENU LATERAL --- */
-        .sidebar {
-            width: 260px;
+        /* ==========================================================================
+           2. MENU LATERAL (SIDEBAR)
+           ========================================================================== */
+        aside.sidebar {
+            width: var(--sidebar-width);
             background-color: var(--bg-sidebar);
-            border-right: 1px solid var(--border-color);
+            color: var(--text-white);
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            padding: 20px;
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 50;
         }
 
-        .brand {
+        .sidebar-brand {
+            padding: 1.5rem;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        .sidebar-menu {
+            list-style: none;
+            padding: 1rem 0;
+            flex: 1;
+        }
+
+        .sidebar-item a {
             display: flex;
             align-items: center;
             gap: 12px;
-            font-size: 22px;
-            font-weight: bold;
-            color: var(--accent-green);
-            padding-bottom: 20px;
-            border-bottom: 1px solid var(--border-color);
+            padding: 0.85rem 1.5rem;
+            color: #94a3b8;
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+            cursor: pointer;
         }
 
-        .menu-items {
-            list-style: none;
-            margin-top: 30px;
+        .sidebar-item a:hover, .sidebar-item.active a {
+            color: var(--text-white);
+            background-color: #1e293b;
+            border-left: 4px solid var(--primary);
+        }
+
+        .sidebar-user {
+            padding: 1.25rem 1.5rem;
+            border-top: 1px solid #1e293b;
+            background-color: #020617;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .user-details {
             display: flex;
             flex-direction: column;
-            gap: 10px;
         }
 
-        .menu-item {
-            display: flex;
-            align-items: center;
-            gap: 15px;
-            padding: 14px;
+        .user-name {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-white);
+        }
+
+        .user-role {
+            font-size: 0.75rem;
             color: var(--text-muted);
+        }
+
+        .btn-logout {
+            color: #ef4444;
             text-decoration: none;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.2s ease;
+            font-size: 0.85rem;
+            font-weight: 600;
         }
 
-        .menu-item:hover, .menu-item.active {
-            background-color: var(--bg-card);
-            color: var(--text-main);
-            border-left: 4px solid var(--accent-green);
-        }
-
-        .menu-item.logout-btn {
-            color: var(--accent-red);
-            margin-top: 20px;
-            border-left: none;
-        }
-        .menu-item.logout-btn:hover {
-            background-color: rgba(239, 68, 68, 0.1);
-            color: var(--accent-red);
-        }
-
-        .user-footer {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding-top: 20px;
-            border-top: 1px solid var(--border-color);
-        }
-
-        .user-avatar {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            background-color: var(--accent-green);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: bold;
-        }
-
-        /* --- CONTEÚDO PRINCIPAL --- */
-        .main-content {
+        /* ==========================================================================
+           3. CONTEÚDO PRINCIPAL E HEADER SUPERIOR
+           ========================================================================== */
+        .wrapper {
+            margin-left: var(--sidebar-width);
             flex: 1;
             display: flex;
             flex-direction: column;
-            overflow-y: auto;
         }
 
-        header {
-            height: 70px;
-            background-color: var(--bg-sidebar);
+        header.topbar {
+            background-color: var(--bg-card);
             border-bottom: 1px solid var(--border-color);
+            padding: 1rem 2rem;
             display: flex;
-            align-items: center;
             justify-content: space-between;
-            padding: 0 40px;
+            align-items: center;
         }
 
-        /* --- NOTIFICAÇÕES --- */
-        .notification-container { position: relative; cursor: pointer; }
-        .bell-btn { background: none; border: none; color: var(--text-main); font-size: 20px; cursor: pointer; }
-        .badge { position: absolute; top: -5px; right: -5px; background-color: var(--accent-red); color: white; font-size: 11px; padding: 2px 6px; border-radius: 50%; }
-        
-        .dropdown-alerts {
-            position: absolute; right: 0; top: 35px; background-color: var(--bg-card); border: 1px solid var(--border-color); width: 300px; border-radius: 8px; display: none; box-shadow: 0 10px 15px rgba(0,0,0,0.3); z-index: 100;
+        .topbar-title h1 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: var(--text-main);
         }
-        .dropdown-alerts h4 { padding: 12px; border-bottom: 1px solid var(--border-color); }
-        .alert-item { padding: 12px; font-size: 13px; border-bottom: 1px solid var(--border-color); display: flex; gap: 10px; }
 
-        /* --- ÁREAS / TELAS --- */
-        .app-view { padding: 40px; display: none; }
-        .app-view.active-view { display: block; }
-        h2 { margin-bottom: 25px; font-size: 28px; }
-
-        /* --- SEÇÃO DE ESTUFAS INDEPENDENTES --- */
-        .greenhouse-section {
-            background-color: var(--bg-sidebar);
-            border: 1px solid var(--border-color);
-            border-radius: 12px;
-            padding: 25px;
-            margin-bottom: 30px;
-        }
-        .greenhouse-title {
-            font-size: 20px;
-            font-weight: bold;
-            margin-bottom: 15px;
+        .btn-add {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
             display: flex;
             align-items: center;
-            gap: 10px;
-        }
-
-        .metrics-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 20px;
-        }
-
-        .card {
-            background-color: var(--bg-card);
-            border: 1px solid var(--border-color);
-            border-radius: 12px;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
             gap: 8px;
-        }
-        .card-header { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 13px; }
-        .card-value { font-size: 28px; font-weight: bold; }
-
-        /* --- GRÁFICO E LAYOUT --- */
-        .chart-container {
-            background-color: var(--bg-card);
-            border: 1px solid var(--border-color);
-            border-radius: 12px;
-            padding: 20px;
-            margin-top: 20px;
+            transition: background-color 0.2s;
+            box-shadow: var(--shadow-sm);
         }
 
-        /* --- AUTOMACAO POR ESTUFA --- */
-        .automation-grid {
+        .btn-add:hover {
+            background-color: var(--primary-hover);
+        }
+
+        main.content {
+            padding: 2rem;
+        }
+
+        /* SEÇÕES DA APLICAÇÃO (OCULTAS POR PADRÃO EXCETO A ATIVA) */
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .grid-estufas {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-            gap: 20px;
+            gap: 1.5rem;
         }
 
-        /* --- SWITCH DE MODO --- */
-        .mode-selector {
+        .management-toolbar, .card-actions, .sensor-actions, .chart-controls {
             display: flex;
-            background-color: var(--bg-primary);
-            padding: 5px;
-            border-radius: 8px;
-            margin-bottom: 15px;
-        }
-        .mode-btn {
-            flex: 1;
-            background: none;
-            border: none;
-            color: var(--text-muted);
-            padding: 8px;
-            cursor: pointer;
-            border-radius: 6px;
-            font-weight: bold;
-        }
-        .mode-btn.active-mode {
-            background-color: var(--accent-green);
-            color: white;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
         }
 
-        .time-configs {
+        .management-toolbar { justify-content: space-between; margin-bottom: 1rem; }
+        .topbar-actions { justify-content: flex-end; margin: 0; flex: 0 0 auto; }
+        .card-actions { margin-top: 1rem; }
+        .sensor-actions { margin-top: 8px; }
+        .chart-ranges { display: flex; flex-wrap: wrap; gap: 6px; }
+
+        .action-button, .chart-range {
+            border: 1px solid var(--border-color);
+            background: white;
+            color: var(--text-main);
+            border-radius: 6px;
+            padding: 7px 10px;
+            cursor: pointer;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+
+        .action-button:hover, .chart-range:hover, .chart-range.active {
+            border-color: var(--primary);
+            color: #047857;
+            background: var(--primary-light);
+        }
+
+        .action-button-danger { color: #b91c1c; }
+        .sensor-irrigacao { color: var(--text-muted); font-size: 0.78rem; margin-top: 6px; }
+        .chart-panel { height: 340px; min-height: 340px; width: 100%; position: relative; margin-top: 1rem; }
+        .chart-controls { justify-content: space-between; margin: 1rem 0; }
+        .chart-controls select, .profile-form input, .profile-form textarea {
+            width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px;
+        }
+        .chart-controls .form-group { min-width: 220px; margin: 0; }
+        .form-status { min-height: 1.3em; color: var(--text-muted); font-size: 0.85rem; }
+        .profile-form { max-width: 620px; }
+        .modal-card-wide { max-width: 600px; max-height: 90vh; overflow-y: auto; }
+        .connection-status { color: var(--text-muted); font-size: 0.78rem; white-space: nowrap; }
+        .connection-status::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #94a3b8; }
+        .connection-status.is-connected::before { background: #059669; }
+        .connection-status.is-disconnected::before { background: #dc2626; }
+        .automation-layout {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(220px, 1fr));
+            gap: 1.5rem;
+            margin-top: 1rem;
+        }
+        .automation-box {
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.15rem;
+        }
+        .automation-box h4 {
+            font-size: 0.95rem;
+            color: var(--text-main);
+            margin-bottom: 0.35rem;
+        }
+        .automation-hint {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            margin-bottom: 0.9rem;
+        }
+        .automation-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 1rem 0; }
+        .btn-danger { background: #b91c1c; color: white; }
+
+        /* CARD DE ESTUFA */
+        .card-estufa {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .card-estufa-header {
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .card-estufa-header h2 {
+            font-size: 1.15rem;
+            color: var(--text-main);
+        }
+
+        .estufa-meta {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        /* SENSORES */
+        .sensor-card {
+            background-color: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px 14px;
+            margin-top: 10px;
+        }
+
+        .sensor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sensor-nome {
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .badge {
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 700;
+        }
+
+        .badge-online { background-color: #d1fae5; color: var(--online-color); }
+        .badge-offline { background-color: #ffe4e6; color: var(--offline-color); }
+
+        .telemetria-box {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 8px;
+            background: white;
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid #f1f5f9;
+        }
+
+        .metric {
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            align-items: center;
         }
-        .current-config-badge {
-            background-color: rgba(16, 185, 129, 0.1);
-            border: 1px solid var(--accent-green);
-            color: var(--accent-green);
-            padding: 8px;
+
+        .metric .label { font-size: 0.7rem; color: var(--text-muted); }
+        .metric .val { font-size: 0.95rem; font-weight: 700; }
+
+        /* CARDS GENÉRICOS DE INFORMAÇÃO */
+        .info-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            margin-bottom: 1rem;
+        }
+
+        .info-card h3 {
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+            color: var(--text-main);
+        }
+
+        .info-card p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        /* ==========================================================================
+           4. MODAL FLUXO DE VÍNCULO EM ETAPAS (NODEMCU AP + CLAIM KEY + WEBSOCKET)
+           ========================================================================== */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background-color: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(4px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal-card {
+            background: var(--bg-card);
+            border-radius: 12px;
+            width: 100%;
+            max-width: 480px;
+            padding: 2rem;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .modal-card h2 {
+            font-size: 1.25rem;
+            color: var(--text-main);
+            margin-bottom: 0.5rem;
+        }
+
+        .modal-card p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+        }
+
+        .claim-box {
+            background: #f1f5f9;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 1rem;
+        }
+
+        .claim-code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: var(--text-main);
+            word-break: break-all;
+        }
+
+        .provision-steps {
+            background: var(--primary-light);
+            border: 1px solid #a7f3d0;
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 1rem;
+            font-size: 0.83rem;
+            color: #065f46;
+        }
+
+        .provision-steps ol {
+            margin-left: 1.1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 1rem;
+        }
+
+        .form-group label {
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .form-group input, .form-group select {
+            padding: 10px;
+            border: 1px solid var(--border-color);
             border-radius: 6px;
-            font-size: 13px;
-            margin-bottom: 10px;
+            font-size: 0.9rem;
+            outline: none;
         }
 
-        /* --- INTERRUPTORES --- */
-        .switch { position: relative; display: inline-block; width: 46px; height: 22px; }
-        .switch input { opacity: 0; width: 0; height: 0; }
-        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #4b5563; transition: .4s; border-radius: 34px; }
-        .slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
-        input:checked + .slider { background-color: var(--accent-green); }
-        input:checked + .slider:before { transform: translateX(24px); }
+        .form-group input:focus, .form-group select:focus {
+            border-color: var(--primary);
+        }
 
-        /* --- FORMULÁRIOS --- */
-        .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
-        label { color: var(--text-muted); font-size: 13px; }
-        input, select { background-color: var(--bg-primary); border: 1px solid var(--border-color); color: white; padding: 10px; border-radius: 6px; outline: none; }
-        input:focus, select:focus { border-color: var(--accent-green); }
-        .btn { background-color: var(--accent-green); color: white; border: none; padding: 10px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; }
-        .btn:hover { background-color: #059669; }
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 1.25rem;
+        }
+
+        .btn {
+            padding: 10px 16px;
+            border-radius: 6px;
+            border: none;
+            font-weight: 600;
+            font-size: 0.875rem;
+            cursor: pointer;
+        }
+
+        .btn-cancel { background-color: #f1f5f9; color: var(--text-main); }
+        .btn-primary { background-color: var(--primary); color: white; }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid var(--primary);
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            animation: spin 1s linear infinite;
+            margin: 1rem auto;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        @media (max-width: 1024px) {
+            .automation-layout { grid-template-columns: 1fr; }
+        }
+
+        @media (max-width: 760px) {
+            aside.sidebar { width: 72px; }
+            .sidebar-brand { justify-content: center; padding: 1rem 0.25rem; font-size: 0; }
+            .sidebar-menu a { justify-content: center; padding: 0.85rem 0.25rem; font-size: 0; }
+            .sidebar-user { padding: 0.75rem 0.25rem; flex-direction: column; gap: 8px; }
+            .user-details { display: none; }
+            .wrapper { margin-left: 72px; }
+            header.topbar { padding: 1rem; align-items: flex-start; gap: 10px; }
+            .topbar-actions { justify-content: flex-end; flex-wrap: wrap; }
+            .topbar-actions .btn-add { padding: 0.55rem 0.7rem; font-size: 0.78rem; }
+            main.content { padding: 1rem; }
+            .grid-estufas { grid-template-columns: minmax(0, 1fr); }
+            .modal-card { width: calc(100% - 24px); padding: 1.25rem; }
+            .chart-panel { height: 280px; min-height: 280px; }
+            .automation-layout { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 <body>
 
-    <nav class="sidebar">
+    <!-- MENU LATERAL (SIDEBAR) COM NAVEGAÇÃO FUNCIONAL -->
+    <aside class="sidebar">
         <div>
-            <div class="brand">
-                <i class="fa-solid fa-leaf"></i>
-                <span>GreenSaaS</span>
+            <div class="sidebar-brand">
+                 MicroClima Iot
             </div>
-            <ul class="menu-items">
-                <li class="menu-item active" onclick="switchView('dashboard')">
-                    <i class="fa-solid fa-chart-pie"></i> Dashboard
+            <ul class="sidebar-menu">
+                <li class="sidebar-item active">
+                    <a onclick="navegarPara('tab-visao-geral', this)">📊 Visão Geral</a>
                 </li>
-                <li class="menu-item" onclick="switchView('automacao')">
-                    <i class="fa-solid fa-robot"></i> Automação
+                <li class="sidebar-item">
+                    <a onclick="navegarPara('tab-automacoes', this)">⚡ Automações</a>
                 </li>
-                <li class="menu-item" onclick="switchView('cadastro')">
-                    <i class="fa-solid fa-user-gear"></i> Meus Dados
+                <li class="sidebar-item">
+                    <a onclick="navegarPara('tab-relatorios', this)">📈 Relatórios & Dados</a>
                 </li>
-                <li class="menu-item logout-btn" onclick="efetuarLogout()">
-                    <i class="fa-solid fa-right-from-bracket"></i> Sair do Sistema
+                <li class="sidebar-item">
+                    <a onclick="navegarPara('tab-usuario', this)">👤 Dados do Usuário</a>
+                </li>
+                <li class="sidebar-item">
+                    <a onclick="navegarPara('tab-configuracoes', this)">⚙️ Configurações</a>
                 </li>
             </ul>
         </div>
-        <div class="user-footer">
-            <div class="user-avatar" id="avatarName">G</div>
-            <div>
-                <p style="font-weight: bold;" id="userDisplay">Guilherme</p>
-                <p style="font-size: 12px; color: var(--text-muted);">Produtor Agrícola</p>
-            </div>
-        </div>
-    </nav>
 
-    <main class="main-content">
-        <header>
-            <div class="view-title"><span style="color: var(--text-muted);">Painel Multi-Estufas</span></div>
-            <div class="notification-container" onclick="toggleAlerts()">
-                <button class="bell-btn"><i class="fa-solid fa-bell"></i><span class="badge">1</span></button>
-                <div class="dropdown-alerts" id="alertsMenu">
-                    <h4>Alertas Recentes</h4>
-                    <div class="alert-item" style="color: var(--accent-orange);">
-                        <i class="fa-solid fa-triangle-exclamation"></i><span>Estufa 2: Solo seco detectado.</span>
-                    </div>
-                </div>
+        <div class="sidebar-user">
+            <div class="user-details">
+                <span id="nome-usuario" class="user-name">Carregando...</span>
+                <span class="user-role">Administrador</span>
+            </div>
+            <a href="/deslogar" class="btn-logout">Sair</a>
+        </div>
+    </aside>
+
+    <!-- WRAPPER DO CONTEÚDO PRINCIPAL -->
+    <div class="wrapper">
+        <header class="topbar">
+            <div class="topbar-title">
+                <h1 id="titulo-pagina">Visão Geral</h1>
+            </div>
+            <div class="topbar-actions management-toolbar">
+                <span id="websocket-status" class="connection-status">Conectando ao tempo real</span>
+                <button class="btn-add" type="button" data-action="open-greenhouse">+ Nova estufa</button>
+                <button class="btn-add" type="button" onclick="abrirModalVinculo()">+ Vincular sensor</button>
             </div>
         </header>
 
-        <div id="view-dashboard" class="app-view active-view">
-            <h2>Visão Geral de Produção</h2>
-
-            <div class="greenhouse-section">
-                <div class="greenhouse-title" style="color: var(--accent-orange);">
-                    <i class="fa-solid fa-warehouse"></i> Estufa 01 - Tomate Cereja
-                </div>
-                <div class="metrics-grid">
-                    <div class="card">
-                        <div class="card-header"><span>Temperatura</span><i class="fa-solid fa-temperature-high"></i></div>
-                        <div class="card-value"><span id="e1-temp">26.2</span>°C</div>
-                    </div>
-                    <div class="card">
-                        <div class="card-header"><span>Umidade do Ar</span><i class="fa-solid fa-droplet"></i></div>
-                        <div class="card-value"><span id="e1-umi">58</span>%</div>
-                    </div>
-                    <div class="card">
-                        <div class="card-header"><span>Umidade do Solo</span><i class="fa-solid fa-seedling"></i></div>
-                        <div class="card-value">71%</div>
+        <main class="content">
+            
+            <!-- ABA 1: VISÃO GERAL (GRID DE ESTUFAS E SENSORES) -->
+            <section id="tab-visao-geral" class="tab-content active">
+                <div class="management-toolbar">
+                    <div>
+                        <h2>Suas estufas</h2>
+                        <p class="user-role">Gerencie ambientes e sensores vinculados.</p>
                     </div>
                 </div>
-            </div>
-
-            <div class="greenhouse-section">
-                <div class="greenhouse-title" style="color: var(--accent-purple);">
-                    <i class="fa-solid fa-warehouse"></i> Estufa 02 - Alface Hidropônica
+                <div id="grid-estufas" class="grid-estufas">
+                    <!-- Estufas e Sensores renderizados via JavaScript -->
                 </div>
-                <div class="metrics-grid">
-                    <div class="card">
-                        <div class="card-header"><span>Temperatura</span><i class="fa-solid fa-temperature-high"></i></div>
-                        <div class="card-value"><span id="e2-temp">24.5</span>°C</div>
+            </section>
+
+            <!-- ABA 2: AUTOMAÇÕES -->
+            <section id="tab-automacoes" class="tab-content">
+                <div class="info-card">
+                    <h3>Irrigação dos sensores</h3>
+                    <p>Selecione um sensor da sua conta para comandar a válvula manualmente, agendar por horário ou acionar automaticamente por temperatura/umidade.</p>
+                    <div class="automation-layout">
+                        <!-- BLOCO 1: CONTROLE MANUAL -->
+                        <div class="automation-box">
+                            <h4>Controle manual</h4>
+                            <p class="automation-hint">Escolha o sensor e acione a válvula imediatamente.</p>
+                            <div class="form-group">
+                                <label for="automation-sensor">Sensor</label>
+                                <select id="automation-sensor" required>
+                                    <option value="">Carregando sensores...</option>
+                                </select>
+                            </div>
+                            <div class="automation-actions">
+                                <button id="irrigation-start" class="btn btn-primary" type="button">Iniciar irrigação</button>
+                                <button id="irrigation-stop" class="btn btn-danger" type="button">Desligar</button>
+                            </div>
+                        </div>
+
+                        <!-- BLOCO 2: PROGRAMAÇÃO POR HORÁRIO -->
+                        <form id="schedule-form" class="automation-box">
+                            <h4>Por horário</h4>
+                            <p class="automation-hint">Aciona a irrigação todos os dias no horário definido.</p>
+                            <div class="form-group"><label for="schedule-time">Horário</label><input id="schedule-time" type="time" required></div>
+                            <div class="form-group"><label for="schedule-duration">Duração (minutos)</label><input id="schedule-duration" type="number" min="1" max="240" value="10" required></div>
+                            <div class="modal-actions"><button class="btn btn-primary" type="submit">Salvar programação</button></div>
+                        </form>
+
+                        <!-- BLOCO 3: ACIONAMENTO POR TEMPERATURA OU UMIDADE -->
+                        <form id="threshold-form" class="automation-box">
+                            <h4>Por temperatura ou umidade</h4>
+                            <p class="automation-hint">Aciona a irrigação automaticamente quando o sensor atingir o valor desejado, independente do horário.</p>
+                            <div class="form-group">
+                                <label for="threshold-type">Parâmetro</label>
+                                <select id="threshold-type" required>
+                                    <option value="temperatura">Temperatura (°C)</option>
+                                    <option value="umidade">Umidade (%)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label id="threshold-value-label" for="threshold-value">Temperatura desejada (°C)</label>
+                                <input id="threshold-value" type="number" step="0.1" placeholder="Ex: 28.5" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="threshold-duration">Duração (minutos)</label>
+                                <input id="threshold-duration" type="number" min="1" max="240" value="10" required>
+                            </div>
+                            <div class="modal-actions">
+                                <button class="btn btn-primary" type="submit">Salvar regra automática</button>
+                            </div>
+                        </form>
                     </div>
-                    <div class="card">
-                        <div class="card-header"><span>Umidade do Ar</span><i class="fa-solid fa-droplet"></i></div>
-                        <div class="card-value"><span id="e2-umi">64</span>%</div>
-                    </div>
-                    <div class="card">
-                        <div class="card-header"><span>Umidade do Solo</span><i class="fa-solid fa-seedling"></i></div>
-                        <div class="card-value">83%</div>
-                    </div>
+                    <p id="automation-status" class="form-status" aria-live="polite" style="margin-top: 1rem;"></p>
                 </div>
-            </div>
+            </section>
 
-            <div class="chart-container">
-                <h3>Comparativo de Sensores por Estufa</h3>
-                <canvas id="multiEstufaChart" height="100"></canvas>
-            </div>
-        </div>
+            <!-- ABA 3: RELATÓRIOS & DADOS -->
+            <section id="tab-relatorios" class="tab-content">
+                <div class="info-card">
+                    <h3>Histórico de Leitura</h3>
+                    <div class="chart-controls">
+                        <div class="form-group">
+                            <label for="chart-sensor">Sensor</label>
+                            <select id="chart-sensor"><option value="">Carregando sensores...</option></select>
+                        </div>
+                        <div class="chart-ranges" role="group" aria-label="Período do gráfico">
+                            <button class="chart-range active" type="button" data-range="24">24 h</button>
+                            <button class="chart-range" type="button" data-range="168">7 dias</button>
+                            <button class="chart-range" type="button" data-range="720">30 dias</button>
+                        </div>
+                    </div>
+                    <div class="chart-panel"><canvas id="sensor-chart" aria-label="Gráfico histórico de temperatura e umidade"></canvas></div>
+                    <p id="chart-empty" class="form-status" aria-live="polite"></p>
+                </div>
+            </section>
 
-        <div id="view-automacao" class="app-view">
-            <h2>Configuração de Rega e Automação</h2>
-            <div class="automation-grid">
+            <!-- ABA 4: DADOS DO USUÁRIO -->
+            <section id="tab-usuario" class="tab-content">
+                <div class="info-card">
+                    <h3>Dados pessoais</h3>
+                    <form id="profile-form" class="profile-form">
+                        <div class="form-group"><label for="profile-name">Nome</label><input id="profile-name" name="nome" required maxlength="80"></div>
+                        <div class="form-group"><label for="profile-contact">Contato</label><input id="profile-contact" name="contato" required maxlength="120"></div>
+                        <div class="form-group"><label for="profile-address">Endereço</label><textarea id="profile-address" name="endereco" required maxlength="240" rows="3"></textarea></div>
+                        <div class="modal-actions"><button class="btn btn-primary" type="submit">Salvar dados</button></div>
+                        <p id="profile-status" class="form-status" aria-live="polite"></p>
+                    </form>
+                </div>
+            </section>
+
+            <!-- ABA 5: CONFIGURAÇÕES -->
+            <section id="tab-configuracoes" class="tab-content">
+                <div class="info-card">
+                    <h3>Conectividade</h3>
+                    <p id="settings-websocket">WebSocket: aguardando conexão</p>
+                    <p>Use uma sessão autenticada para receber telemetria privada em tempo real.</p>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- MODAL MULTI-ETAPAS PARA VÍNCULO VIA REDE DO NODEMCU -->
+    <div id="modal-vinculo" class="modal-overlay" style="display: none;">
+        <div class="modal-card">
+            
+            <!-- ETAPA 1: ESTUFA E NOME -->
+            <div id="etapa-1">
+                <h2>1. Destino do Sensor</h2>
+                <p>Escolha a estufa e informe um nome para o novo dispositivo NodeMCU.</p>
                 
-                <div class="card">
-                    <h3 style="color: var(--accent-orange); border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">Estufa 01</h3>
-                    <div class="current-config-badge">
-                        <i class="fa-solid fa-clock"></i> Configuração Atual: <strong>Automática (06:00 - 15min)</strong>
-                    </div>
+                <div class="form-group">
+                    <label for="select-estufa">Estufa:</label>
+                    <select id="select-estufa">
+                        <option value="">Carregando estufas...</option>
+                    </select>
+                </div>
 
-                    <div class="mode-selector">
-                        <button class="mode-btn active-mode" id="e1-btn-auto" onclick="setModo(1, 'auto')">Automático</button>
-                        <button class="mode-btn" id="e1-btn-manual" onclick="setModo(1, 'manual')">Manual</button>
-                    </div>
+                <div class="form-group">
+                    <label for="input-nome-sensor">Nome do Sensor (Opcional):</label>
+                    <input type="text" id="input-nome-sensor" placeholder="Ex: Sensor de Entrada">
+                </div>
 
-                    <div id="e1-painel-auto" class="time-configs">
-                        <div class="form-group">
-                            <label>Horário Prévio para Regar</label>
-                            <input type="time" value="06:00">
-                        </div>
-                        <div class="form-group">
-                            <label>Duração (minutos)</label>
-                            <input type="number" value="15" min="1">
-                        </div>
-                        <button class="btn" onclick="salvarConfig(1)">Atualizar Horário</button>
-                    </div>
+                <p id="etapa1-status" class="form-status" aria-live="polite"></p>
 
-                    <div id="e1-painel-manual" style="display: none; padding: 15px 0;">
-                        <div style="display: flex; justify-content: space-between; align-items: center;">
-                            <span>Ligar Bomba Agora:</span>
-                            <label class="switch">
-                                <input type="checkbox" onchange="alert('Sinal manual enviado para a Bomba da Estufa 01!')">
-                                <span class="slider"></span>
-                            </label>
-                        </div>
+                <div class="modal-actions">
+                    <button class="btn btn-cancel" type="button" onclick="fecharModalVinculo()">Cancelar</button>
+                    <button id="btn-gerar-chave" class="btn btn-primary" type="button" onclick="gerarChaveEAvancar()">Gerar chave e prosseguir ➔</button>
+                </div>
+            </div>
+
+            <!-- ETAPA 2: CÓDIGO CLAIM + CREDENCIAIS WI-FI PARA A REDE DO NODEMCU -->
+            <div id="etapa-2" style="display: none;">
+                <h2>2. Chave de Vínculo e Rede Wi-Fi</h2>
+                <p>Copie a chave abaixo para colar no formulário do NodeMCU (caso envie manualmente) ou informe os dados para enviar à rede da placa.</p>
+
+                <div class="form-group">
+                    <label>Código Claim (Chave de Vínculo):</label>
+                    <div class="claim-box">
+                        <span id="claim-key-display" class="claim-code">---</span>
+                        <button class="action-button" type="button" onclick="copiarClaimKey()">Copiar</button>
                     </div>
                 </div>
 
-                <div class="card">
-                    <h3 style="color: var(--accent-purple); border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">Estufa 02</h3>
-                    <div class="current-config-badge">
-                        <i class="fa-solid fa-clock"></i> Configuração Atual: <strong>Manual (Desligada)</strong>
-                    </div>
-
-                    <div class="mode-selector">
-                        <button class="mode-btn" id="e2-btn-auto" onclick="setModo(2, 'auto')">Automático</button>
-                        <button class="mode-btn active-mode" id="e2-btn-manual" onclick="setModo(2, 'manual')">Manual</button>
-                    </div>
-
-                    <div id="e2-painel-auto" class="time-configs" style="display: none;">
-                        <div class="form-group">
-                            <label>Horário Prévio para Regar</label>
-                            <input type="time" value="18:30">
-                        </div>
-                        <div class="form-group">
-                            <label>Duração (minutos)</label>
-                            <input type="number" value="10" min="1">
-                        </div>
-                        <button class="btn" onclick="salvarConfig(2)">Atualizar Horário</button>
-                    </div>
-
-                    <div id="e2-painel-manual" style="padding: 15px 0;">
-                        <div style="display: flex; justify-content: space-between; align-items: center;">
-                            <span>Ligar Bomba Agora:</span>
-                            <label class="switch">
-                                <input type="checkbox" onchange="alert('Sinal manual enviado para a Bomba da Estufa 02!')">
-                                <span class="slider"></span>
-                            </label>
-                        </div>
-                    </div>
+                <div class="provision-steps">
+                    <ol>
+                        <li>Conecte seu celular/PC à rede Wi-Fi criada pelo NodeMCU (ex.: <strong>AgroGreen-Setup</strong>) e abra <strong>http://192.168.4.1</strong> se preferir preencher direto na placa.</li>
+                        <li>Ou preencha o SSID e a senha abaixo estando conectado na rede do NodeMCU e clique em <strong>Enviar ao NodeMCU</strong>.</li>
+                    </ol>
+                </div>
+                
+                <div class="form-group">
+                    <label for="input-wifi-ssid">Nome da Rede Wi-Fi da Estufa (SSID):</label>
+                    <input type="text" id="input-wifi-ssid" autocomplete="off" required maxlength="32" placeholder="Ex: MinhaRede2G">
                 </div>
 
-            </div>
-        </div>
+                <div class="form-group">
+                    <label for="input-wifi-pass">Senha do Wi-Fi:</label>
+                    <input type="password" id="input-wifi-pass" autocomplete="new-password" required maxlength="64" placeholder="Senha da rede">
+                </div>
 
-        <div id="view-cadastro" class="app-view">
-            <h2>Meus Dados</h2>
-            <div class="card" style="max-width: 500px;">
-                <h3>Atualizar Cadastro</h3>
-                <form onsubmit="event.preventDefault(); alert('Dados alterados com sucesso!');">
-                    <div class="form-group">
-                        <label>Nome de Usuário</label>
-                        <input type="text" value="Guilherme">
-                    </div>
-                    <div class="form-group">
-                        <label>E-mail</label>
-                        <input type="email" value="guilherme@saasestufas.com">
-                    </div>
-                    <button class="btn" type="submit">Salvar Modificações</button>
-                </form>
-            </div>
-        </div>
-    </main>
+                <p id="provision-status" class="form-status" aria-live="polite"></p>
 
+                <div class="modal-actions">
+                    <button class="btn btn-cancel" type="button" onclick="voltarEtapa1()">Voltar</button>
+                    <button class="btn btn-cancel" type="button" onclick="irParaAguardarReconexao()">Já enviei na placa ➔</button>
+                    <button id="btn-enviar-nodemcu" class="btn btn-primary" type="button" onclick="enviarConfigParaNodeMcu()">Enviar ao NodeMCU</button>
+                </div>
+            </div>
+
+            <!-- ETAPA 3: RECONEXÃO AO WI-FI NORMAL E AGUARDANDO WEBSOCKET -->
+            <div id="etapa-3" style="display: none; text-align: center;">
+                <h2>3. Reconecte ao seu Wi-Fi Normal</h2>
+                <p>Reconecte seu dispositivo à sua rede Wi-Fi habitual com internet para receber a confirmação em tempo real e atualizar a página automaticamente.</p>
+
+                <div class="claim-box" style="justify-content: center;">
+                    <span>Chave usada: <strong id="claim-key-resumo" class="claim-code">---</strong></span>
+                </div>
+                
+                <div class="spinner"></div>
+                <div id="cronometro-texto" style="font-weight: 700; color: var(--primary); font-size: 1.1rem; margin-top: 10px;">03:00</div>
+                <p id="websocket-vinculo-status" class="form-status" aria-live="polite" style="margin-top: 8px;">Aguardando autenticação do dispositivo via WebSocket...</p>
+
+                <div class="modal-actions" style="justify-content: center;">
+                    <button class="btn btn-cancel" type="button" onclick="cancelarVinculoManual()">Cancelar</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <div id="modal-estufa" class="modal-overlay" style="display: none;">
+        <div class="modal-card modal-card-wide">
+            <h2 id="greenhouse-modal-title">Nova estufa</h2>
+            <p>Organize sensores por ambiente e cultura.</p>
+            <form id="greenhouse-form">
+                <input type="hidden" id="greenhouse-id">
+                <div class="form-group"><label for="greenhouse-name">Nome da estufa</label><input id="greenhouse-name" required maxlength="80"></div>
+                <div class="form-group"><label for="greenhouse-crop">Plantação</label><input id="greenhouse-crop" required maxlength="100"></div>
+                <div class="form-group"><label for="greenhouse-location">Localização</label><input id="greenhouse-location" required maxlength="120"></div>
+                <p id="greenhouse-status" class="form-status" aria-live="polite"></p>
+                <div class="modal-actions">
+                    <button class="btn btn-cancel" type="button" data-action="close-greenhouse">Cancelar</button>
+                    <button class="btn btn-primary" type="submit">Salvar estufa</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-sensor" class="modal-overlay" style="display: none;">
+        <div class="modal-card modal-card-wide">
+            <h2>Editar sensor</h2>
+            <p>Atualize o nome ou transfira o sensor para outra estufa da sua conta.</p>
+            <form id="sensor-form">
+                <input type="hidden" id="sensor-id">
+                <div class="form-group"><label for="sensor-name">Nome do sensor</label><input id="sensor-name" required maxlength="100"></div>
+                <div class="form-group"><label for="sensor-greenhouse">Estufa</label><select id="sensor-greenhouse" required></select></div>
+                <p id="sensor-status-message" class="form-status" aria-live="polite"></p>
+                <div class="modal-actions">
+                    <button class="btn btn-cancel" type="button" data-action="close-sensor">Cancelar</button>
+                    <button class="btn btn-primary" type="submit">Salvar alterações</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE INTERAÇÃO, NAVEGAÇÃO, AUTOMAÇÕES, GRÁFICO E CONEXÃO -->
     <script>
-        // --- NAVEGAÇÃO ENTRE AS TELAS ---
-        function switchView(viewName) {
-            document.querySelectorAll('.menu-item').forEach(item => item.classList.remove('active'));
-            document.querySelectorAll('.app-view').forEach(view => view.classList.remove('active-view'));
-            event.currentTarget.classList.add('active');
-            document.getElementById(`view-${viewName}`).classList.add('active-view');
-        }
+        let DADOS_PAINEL = null;
+        let timeoutVinculo = null;
+        let cronometroInterval = null;
+        let tempoRestanteSegundos = 180; // 3 Minutos
+        let chaveVinculoAtual = "";
+        let aguardandoConfirmacaoVinculo = false;
 
-        // --- CONTROLE DE ALERTA ---
-        function toggleAlerts() {
-            const m = document.getElementById('alertsMenu');
-            m.style.display = m.style.display === 'block' ? 'none' : 'block';
-        }
+        // Estado do gráfico
+        let graficoHistorico = null;
+        let periodoGraficoHoras = 24;
+        let leiturasAtuaisGrafico = [];
 
-        // --- ABA DE SELEÇÃO DE MODO DE AUTOMAÇÃO ---
-        function setModo(estufaId, modo) {
-            const autoBtn = document.getElementById(`e${estufaId}-btn-auto`);
-            const manualBtn = document.getElementById(`e${estufaId}-btn-manual`);
-            const painelAuto = document.getElementById(`e${estufaId}-painel-auto`);
-            const painelManual = document.getElementById(`e${estufaId}-painel-manual`);
+        const NODEMCU_AP_URL = "http://192.168.4.1/provisionar";
 
-            if (modo === 'auto') {
-                autoBtn.classList.add('active-mode');
-                manualBtn.classList.remove('active-mode');
-                painelAuto.style.display = 'flex';
-                painelManual.style.display = 'none';
-            } else {
-                manualBtn.classList.add('active-mode');
-                autoBtn.classList.remove('active-mode');
-                painelAuto.style.display = 'none';
-                painelManual.style.display = 'block';
+        // ==========================================================================
+        // 1. NAVEGAÇÃO DO MENU LATERAL (SIDEBAR)
+        // ==========================================================================
+        function navegarPara(tabId, el) {
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+
+            document.querySelectorAll('.sidebar-item').forEach(item => {
+                item.classList.remove('active');
+            });
+
+            const tabAlvo = document.getElementById(tabId);
+            if (tabAlvo) {
+                tabAlvo.classList.add('active');
             }
-        }
 
-        function salvarConfig(id) {
-            alert(`Novo horário prévio de rega configurado para a Estufa 0${id}!`);
-        }
-
-        // --- FUNÇÃO DE LOGOUT ---
-        function efetuartLogout() {
-            if(confirm("Tem certeza que deseja sair do sistema?")) {
-                // Aqui removemos o cookie no Front mudando a data de validade dele
-                document.cookie = "token_saas=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
-                // Redireciona de volta para a tela de Login
-                window.location.href = "/login.html"; 
-            }
-        }
-
-        // --- GRÁFICO MULTI-CORES POR ESTUFA (Chart.js) ---
-        const ctx = document.getElementById('multiEstufaChart').getContext('2d');
-        new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: ['15:00', '16:00', '17:00', '18:00', '19:00'],
-                datasets: [
-                    // Estufa 1 - Laranja (Quente) e Amarelo
-                    {
-                        label: 'Estufa 1: Temp (°C)',
-                        data: [25.1, 26.3, 26.2, 25.8, 25.0],
-                        borderColor: '#f59e0b', // Laranja
-                        backgroundColor: 'transparent',
-                        tension: 0.2
-                    },
-                    {
-                        label: 'Estufa 1: Umidade (%)',
-                        data: [59, 57, 58, 60, 62],
-                        borderColor: '#fbbf24', // Amarelo
-                        backgroundColor: 'transparent',
-                        tension: 0.2
-                    },
-                    // Estufa 2 - Roxa e Azul
-                    {
-                        label: 'Estufa 2: Temp (°C)',
-                        data: [23.9, 24.2, 24.5, 24.1, 23.8],
-                        borderColor: '#a855f7', // Roxo
-                        backgroundColor: 'transparent',
-                        tension: 0.2
-                    },
-                    {
-                        label: 'Estufa 2: Umidade (%)',
-                        data: [66, 65, 64, 66, 68],
-                        borderColor: '#3b82f6', // Azul
-                        backgroundColor: 'transparent',
-                        tension: 0.2
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                plugins: { legend: { labels: { color: '#f3f4f6', font: { size: 11 } } } },
-                scales: {
-                    x: { grid: { color: '#2e3d54' }, ticks: { color: '#9ca3af' } },
-                    y: { grid: { color: '#2e3d54' }, ticks: { color: '#9ca3af' } }
+            if (el && el.parentElement) {
+                el.parentElement.classList.add('active');
+                
+                const tituloArea = document.getElementById("titulo-pagina");
+                if (tituloArea) {
+                    tituloArea.innerText = el.innerText.replace(/[\u{1F300}-\u{1F6FF}|[\u{2600}-\u{26FF}]/gu, '').trim();
                 }
+            }
+
+            if (tabId === "tab-automacoes" && DADOS_PAINEL) {
+                popularSelectSensoresAutomacao(DADOS_PAINEL.sensores || [], DADOS_PAINEL.estufas || []);
+            }
+
+            if (tabId === "tab-relatorios") {
+                carregarHistoricoGrafico();
+                setTimeout(() => graficoHistorico?.resize(), 50);
+            }
+        }
+
+        // ==========================================================================
+        // 2. CONEXÃO WEBSOCKET SEGURA
+        // ==========================================================================
+        //const wsUrl = window.RUNTIME_CONFIG?.websocketUrl || "https://192.168.0.102:3001";
+        const wsUrl = "https://192.168.0.102:3001";
+        const socket = io(wsUrl, { withCredentials: true, transports: ['websocket'] });
+
+        socket.on("connect", () => {
+            console.log("⚡ [WEBSOCKET] Conectado!");
+            const status = document.getElementById("websocket-status");
+            if (status) {
+                status.textContent = "Tempo real conectado";
+                status.className = "connection-status is-connected";
+            }
+            const settingsStatus = document.getElementById("settings-websocket");
+            if (settingsStatus) settingsStatus.textContent = "WebSocket: conectado";
+
+            const wsVinculoStatus = document.getElementById("websocket-vinculo-status");
+            if (aguardandoConfirmacaoVinculo && wsVinculoStatus) {
+                wsVinculoStatus.textContent = "Conectado ao tempo real. Aguardando o NodeMCU concluir a autenticação...";
             }
         });
 
-        // Simulação de Dados Dinâmicos Variados
-        setInterval(() => {
-            document.getElementById('e1-temp').innerText = (25.5 + Math.random()).toFixed(1);
-            document.getElementById('e2-temp').innerText = (23.8 + Math.random()).toFixed(1);
-        }, 4000);
+        socket.on("disconnect", () => {
+            const status = document.getElementById("websocket-status");
+            if (status) {
+                status.textContent = "Tempo real desconectado";
+                status.className = "connection-status is-disconnected";
+            }
+            const settingsStatus = document.getElementById("settings-websocket");
+            if (settingsStatus) settingsStatus.textContent = "WebSocket: desconectado";
+
+            const wsVinculoStatus = document.getElementById("websocket-vinculo-status");
+            if (aguardandoConfirmacaoVinculo && wsVinculoStatus) {
+                wsVinculoStatus.textContent = "Sem conexão com o servidor. Reconecte-se ao seu Wi-Fi normal.";
+            }
+        });
+
+        socket.on("connect_error", (err) => {
+            console.error("WS connect_error:", err.message);
+            const status = document.getElementById("websocket-status");
+            if (status) {
+                status.textContent = "Tempo real indisponível";
+                status.className = "connection-status is-disconnected";
+            }
+        });
+
+        socket.on("dispositivo_vinculado", (data) => {
+            if (data.sucesso) {
+                aguardandoConfirmacaoVinculo = false;
+                limparTimers();
+                const wsVinculoStatus = document.getElementById("websocket-vinculo-status");
+                if (wsVinculoStatus) {
+                    wsVinculoStatus.textContent = "Autenticação concluída com sucesso! Atualizando painel...";
+                }
+                fecharModalVinculo();
+                window.location.reload();
+            } else {
+                const wsVinculoStatus = document.getElementById("websocket-vinculo-status");
+                const provisionStatus = document.getElementById("provision-status");
+                const msgErro = data.mensagem || "Falha na autenticação do dispositivo.";
+
+                if (wsVinculoStatus) wsVinculoStatus.textContent = "Erro no vínculo: " + msgErro;
+                if (provisionStatus) provisionStatus.textContent = "Erro no vínculo: " + msgErro;
+            }
+        });
+
+        socket.on("nova_leitura", (leitura) => {
+            const elTemp = document.getElementById(`temp-${leitura.codigo_serial}`);
+            const elUmid = document.getElementById(`umid-${leitura.codigo_serial}`);
+            if (elTemp) elTemp.innerText = `${leitura.temperatura} °C`;
+            if (elUmid) elUmid.innerText = `${leitura.umidade} %`;
+            window.atualizarHistorico(leitura);
+        });
+
+        socket.on("dispositivo_status", (data) => {
+            const badge = document.getElementById(`status-${data.codigo_serial}`);
+            if (!badge) return;
+            badge.textContent = data.online ? "ONLINE" : "OFFLINE";
+            badge.className = `badge ${data.online ? "badge-online" : "badge-offline"}`;
+        });
+
+        socket.on("status_irrigacao", (data) => {
+            const status = document.getElementById(`irrigacao-${data.codigo_serial}`);
+            if (status) status.textContent = data.estado === "ATIVADO" ? "Irrigando" : "Desativada";
+            const automacao = document.getElementById("automation-status");
+            if (automacao) {
+                automacao.textContent = `${data.codigo_serial}: ${data.estado === "ATIVADO" ? "irrigação iniciada" : "irrigação encerrada"}.`;
+            }
+        });
+
+        // ==========================================================================
+        // 3. GRÁFICO HISTÓRICO (CHART.JS + /api/sensores/:id/leituras)
+        // ==========================================================================
+        function formatarDataLabel(dataIso) {
+            const d = new Date(dataIso);
+            if (Number.isNaN(d.getTime())) return String(dataIso || "");
+            if (periodoGraficoHoras <= 24) {
+                return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+            }
+            return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + " " +
+                d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        }
+
+        function renderizarGrafico(leituras) {
+            const canvas = document.getElementById("sensor-chart");
+            const emptyEl = document.getElementById("chart-empty");
+            if (!canvas) return;
+
+            if (typeof Chart === "undefined") {
+                if (emptyEl) emptyEl.textContent = "Biblioteca Chart.js não carregada (/chart.umd.js).";
+                return;
+            }
+
+            leiturasAtuaisGrafico = Array.isArray(leituras) ? leituras : [];
+
+            if (leiturasAtuaisGrafico.length === 0) {
+                if (graficoHistorico) {
+                    graficoHistorico.destroy();
+                    graficoHistorico = null;
+                }
+                if (emptyEl) emptyEl.textContent = "Nenhuma leitura encontrada para este sensor no período selecionado.";
+                return;
+            }
+
+            if (emptyEl) emptyEl.textContent = "";
+
+            const labels = leiturasAtuaisGrafico.map(l => formatarDataLabel(l.data));
+            const temperaturas = leiturasAtuaisGrafico.map(l => Number(l.temperatura));
+            const umidades = leiturasAtuaisGrafico.map(l => Number(l.umidade));
+
+            if (graficoHistorico) {
+                graficoHistorico.data.labels = labels;
+                graficoHistorico.data.datasets[0].data = temperaturas;
+                graficoHistorico.data.datasets[1].data = umidades;
+                graficoHistorico.update();
+                return;
+            }
+
+            graficoHistorico = new Chart(canvas.getContext("2d"), {
+                type: "line",
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: "Temperatura (°C)",
+                            data: temperaturas,
+                            borderColor: "#ef4444",
+                            backgroundColor: "rgba(239, 68, 68, 0.12)",
+                            borderWidth: 2,
+                            tension: 0.3,
+                            fill: true,
+                            yAxisID: "yTemp"
+                        },
+                        {
+                            label: "Umidade (%)",
+                            data: umidades,
+                            borderColor: "#3b82f6",
+                            backgroundColor: "rgba(59, 130, 246, 0.12)",
+                            borderWidth: 2,
+                            tension: 0.3,
+                            fill: true,
+                            yAxisID: "yUmid"
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: "index",
+                        intersect: false
+                    },
+                    scales: {
+                        yTemp: {
+                            type: "linear",
+                            display: true,
+                            position: "left",
+                            title: { display: true, text: "°C" }
+                        },
+                        yUmid: {
+                            type: "linear",
+                            display: true,
+                            position: "right",
+                            min: 0,
+                            max: 100,
+                            title: { display: true, text: "%" },
+                            grid: { drawOnChartArea: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        async function carregarHistoricoGrafico() {
+            const selectChart = document.getElementById("chart-sensor");
+            const emptyEl = document.getElementById("chart-empty");
+            if (!selectChart) return;
+
+            const sensorId = selectChart.value;
+            if (!sensorId) {
+                if (emptyEl) emptyEl.textContent = "Selecione um sensor para visualizar o histórico.";
+                return;
+            }
+
+            if (emptyEl) emptyEl.textContent = "Carregando histórico...";
+
+            try {
+                const res = await fetch(`/api/sensores/${encodeURIComponent(sensorId)}/leituras?horas=${periodoGraficoHoras}`, {
+                    method: "GET",
+                    credentials: "include"
+                });
+
+                if (!res.ok) {
+                    const errBody = await res.json().catch(() => ({}));
+                    throw new Error(errBody.msg || `Erro HTTP ${res.status}`);
+                }
+
+                const leituras = await res.json();
+                renderizarGrafico(leituras);
+            } catch (err) {
+                console.error("Erro ao carregar gráfico:", err);
+                const fallback = (DADOS_PAINEL?.dados || [])
+                    .filter(d => String(d.id_sensor) === String(sensorId) || d.codigo_serial === selectChart.options[selectChart.selectedIndex]?.dataset?.serial)
+                    .sort((a, b) => new Date(a.data) - new Date(b.data));
+
+                if (fallback.length > 0) {
+                    renderizarGrafico(fallback);
+                } else if (emptyEl) {
+                    emptyEl.textContent = "Não foi possível carregar o histórico: " + err.message;
+                }
+            }
+        }
+
+        window.atualizarHistorico = function (leitura) {
+            const selectChart = document.getElementById("chart-sensor");
+            if (!selectChart || !leitura) return;
+            const opt = selectChart.options[selectChart.selectedIndex];
+            const serialSelecionado = opt?.dataset?.serial || "";
+            const idSelecionado = selectChart.value;
+
+            const mesmoSensor =
+                (idSelecionado && String(leitura.id_sensor) === String(idSelecionado)) ||
+                (serialSelecionado && leitura.codigo_serial === serialSelecionado);
+
+            if (!mesmoSensor) return;
+
+            leiturasAtuaisGrafico.push({
+                temperatura: leitura.temperatura,
+                umidade: leitura.umidade,
+                data: leitura.data || new Date().toISOString()
+            });
+
+            if (leiturasAtuaisGrafico.length > 1000) {
+                leiturasAtuaisGrafico.shift();
+            }
+
+            if (document.getElementById("tab-relatorios")?.classList.contains("active")) {
+                renderizarGrafico(leiturasAtuaisGrafico);
+            }
+        };
+
+        function configurarControlesGrafico() {
+            const selectChart = document.getElementById("chart-sensor");
+            if (selectChart && !selectChart.dataset.boundChart) {
+                selectChart.dataset.boundChart = "true";
+                selectChart.addEventListener("change", () => carregarHistoricoGrafico());
+            }
+
+            document.querySelectorAll(".chart-range").forEach(btn => {
+                if (btn.dataset.boundChart) return;
+                btn.dataset.boundChart = "true";
+                btn.addEventListener("click", () => {
+                    document.querySelectorAll(".chart-range").forEach(b => b.classList.remove("active"));
+                    btn.classList.add("active");
+                    periodoGraficoHoras = Number(btn.dataset.range || 24);
+                    carregarHistoricoGrafico();
+                });
+            });
+        }
+
+        // ==========================================================================
+        // 4. CARREGAR DADOS DAS ESTUFAS E SENSORES
+        // ==========================================================================
+        async function carregarDadosPainel() {
+            try {
+                const res = await fetch("/dados", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" }
+                });
+                if (res.status === 401 || res.status === 403) {
+                    window.location.replace("/login");
+                    return;
+                }
+                if (!res.ok) throw new Error("Erro ao buscar dados");
+                
+                DADOS_PAINEL = await res.json();
+                renderizarPainel(DADOS_PAINEL);
+            } catch (err) {
+                console.error("Erro no painel:", err);
+            }
+        }
+
+        function escaparHtml(valor) {
+            return String(valor ?? "").replace(/[&<>"']/g, (caractere) => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                "\"": "&quot;",
+                "'": "&#39;"
+            })[caractere]);
+        }
+
+        function popularSelectSensoresAutomacao(sensores, estufas) {
+            const selectAuto = document.getElementById("automation-sensor");
+            const selectChart = document.getElementById("chart-sensor");
+            const mapaEstufas = new Map((estufas || []).map(e => [String(e._id), e.nome]));
+
+            if (selectAuto) {
+                const valorAnterior = selectAuto.value;
+                selectAuto.innerHTML = "";
+
+                if (!Array.isArray(sensores) || sensores.length === 0) {
+                    const optVazio = document.createElement("option");
+                    optVazio.value = "";
+                    optVazio.textContent = "Nenhum sensor vinculado";
+                    selectAuto.appendChild(optVazio);
+                } else {
+                    sensores.forEach(s => {
+                        const serial = s.codigo_serial || s.codigoSerial || "";
+                        const nome = s.nome || s.nome_dispositivo || serial || "Sensor";
+                        const nomeEstufa = mapaEstufas.get(String(s.estufaId || s.id_estufa || ""));
+
+                        const opt = document.createElement("option");
+                        opt.value = serial || String(s._id || "");
+                        opt.dataset.serial = serial;
+                        opt.dataset.sensorId = String(s._id || s.id || "");
+                        opt.textContent = nomeEstufa
+                            ? `${nome} (${serial}) - ${nomeEstufa}`
+                            : `${nome} (${serial})`;
+                        selectAuto.appendChild(opt);
+                    });
+
+                    if (valorAnterior && Array.from(selectAuto.options).some(o => o.value === valorAnterior)) {
+                        selectAuto.value = valorAnterior;
+                    } else if (selectAuto.options.length > 0) {
+                        selectAuto.selectedIndex = 0;
+                    }
+                }
+            }
+
+            if (selectChart) {
+                const valorAnteriorChart = selectChart.value;
+                selectChart.innerHTML = "";
+
+                if (!Array.isArray(sensores) || sensores.length === 0) {
+                    const optVazio = document.createElement("option");
+                    optVazio.value = "";
+                    optVazio.textContent = "Nenhum sensor vinculado";
+                    selectChart.appendChild(optVazio);
+                } else {
+                    sensores.forEach(s => {
+                        const serial = s.codigo_serial || s.codigoSerial || "";
+                        const idSensor = String(s._id || s.id || "");
+                        const nome = s.nome || s.nome_dispositivo || serial || "Sensor";
+                        const opt = document.createElement("option");
+                        opt.value = idSensor;
+                        opt.dataset.serial = serial;
+                        opt.textContent = `${nome} (${serial})`;
+                        selectChart.appendChild(opt);
+                    });
+
+                    if (valorAnteriorChart && Array.from(selectChart.options).some(o => o.value === valorAnteriorChart)) {
+                        selectChart.value = valorAnteriorChart;
+                    } else if (selectChart.options.length > 0) {
+                        selectChart.selectedIndex = 0;
+                    }
+                }
+            }
+        }
+
+        function renderizarPainel(dados) {
+            const nomeUser = dados.usuario ? dados.usuario.nome : "Usuário";
+            document.getElementById("nome-usuario").innerText = nomeUser;
+            
+            const infoUserNome = document.getElementById("info-user-nome");
+            if (infoUserNome) infoUserNome.innerText = nomeUser;
+
+            const gridEstufas = document.getElementById("grid-estufas");
+            const selectEstufa = document.getElementById("select-estufa");
+
+            gridEstufas.innerHTML = "";
+            selectEstufa.innerHTML = "";
+
+            popularSelectSensoresAutomacao(dados.sensores || [], dados.estufas || []);
+
+            if (!dados.estufas || dados.estufas.length === 0) {
+                gridEstufas.innerHTML = "<p style='color: var(--text-muted);'>Nenhuma estufa encontrada.</p>";
+                selectEstufa.innerHTML = '<option value="">Nenhuma estufa disponível</option>';
+                window.atualizarPainelExtra?.(dados);
+                popularSelectSensoresAutomacao(dados.sensores || [], dados.estufas || []);
+                return;
+            }
+
+            dados.estufas.forEach(e => {
+                const opt = document.createElement("option");
+                opt.value = e._id;
+                opt.innerText = e.nome;
+                selectEstufa.appendChild(opt);
+            });
+
+            dados.estufas.forEach(estufa => {
+                const sensoresEstufa = (dados.sensores || []).filter(s => s.estufaId === estufa._id.toString());
+                let sensoresHtml = "";
+
+                if (sensoresEstufa.length > 0) {
+                    sensoresEstufa.forEach(s => {
+                        const ultLeitura = (dados.dados || []).find(d => d.codigo_serial === s.codigo_serial) || { temperatura: "--", umidade: "--" };
+                        const isOnline = s.status === "ONLINE";
+                        
+                        sensoresHtml += `
+                            <div class="sensor-card">
+                                <div class="sensor-header">
+                                    <span class="sensor-nome">${escaparHtml(s.nome)}</span>
+                                    <span id="status-${s.codigo_serial}" class="badge ${isOnline ? 'badge-online' : 'badge-offline'}">${s.status || 'OFFLINE'}</span>
+                                </div>
+                                <div id="irrigacao-${s.codigo_serial}" class="sensor-irrigacao">${s.irigando === 'Ativado' ? 'Irrigando' : 'Desativada'}</div>
+                                <div class="telemetria-box">
+                                    <div class="metric"><span class="label">Temperatura</span><span id="temp-${s.codigo_serial}" class="val" style="color: var(--temp-color);">${ultLeitura.temperatura} °C</span></div>
+                                    <div class="metric"><span class="label">Umidade</span><span id="umid-${s.codigo_serial}" class="val" style="color: var(--umid-color);">${ultLeitura.umidade} %</span></div>
+                                </div>
+                                <div class="sensor-actions">
+                                    <button class="action-button" type="button" data-action="edit-sensor" data-sensor-id="${escaparHtml(s._id)}">Editar sensor</button>
+                                    <button class="action-button action-button-danger" type="button" data-action="delete-sensor" data-sensor-id="${escaparHtml(s._id)}">Excluir sensor</button>
+                                </div>
+                            </div>
+                        `;
+                    });
+                } else {
+                    sensoresHtml = `<p style="font-size:0.8rem; color: var(--text-muted); margin-top:5px;">Nenhum sensor vinculado.</p>`;
+                }
+
+                const nomePlantacao = estufa.plantacao || estufa.plantasao || 'N/A';
+                const card = document.createElement("div");
+                card.className = "card-estufa";
+                card.innerHTML = `
+                    <div class="card-estufa-header">
+                        <div class="management-toolbar">
+                            <h2>${escaparHtml(estufa.nome)}</h2>
+                            <div class="card-actions">
+                                <button class="action-button" type="button" data-action="edit-greenhouse" data-greenhouse-id="${escaparHtml(estufa._id)}">Editar</button>
+                                <button class="action-button action-button-danger" type="button" data-action="delete-greenhouse" data-greenhouse-id="${escaparHtml(estufa._id)}">Excluir</button>
+                            </div>
+                        </div>
+                        <div class="estufa-meta">Plantação: ${escaparHtml(nomePlantacao)}</div>
+                    </div>
+                    <div>${sensoresHtml}</div>
+                `;
+                gridEstufas.appendChild(card);
+            });
+
+            window.atualizarPainelExtra?.(dados);
+            popularSelectSensoresAutomacao(dados.sensores || [], dados.estufas || []);
+
+            if (document.getElementById("tab-relatorios")?.classList.contains("active")) {
+                carregarHistoricoGrafico();
+            }
+        }
+
+        // ==========================================================================
+        // 5. AUTOMAÇÕES: ENVIO ÚNICO PARA AS ROTAS DO BACKEND (rotas.js)
+        // ==========================================================================
+        function obterDadosSensorAutomacao() {
+            const selectAuto = document.getElementById("automation-sensor");
+            if (!selectAuto) return null;
+            const opt = selectAuto.options[selectAuto.selectedIndex];
+            const codigoSerial = (opt?.dataset?.serial || selectAuto.value || "").trim();
+            const idSensor = (opt?.dataset?.sensorId || "").trim();
+
+            const sensorIdParaRota = idSensor || codigoSerial;
+            if (!sensorIdParaRota) return null;
+
+            return {
+                sensorId: sensorIdParaRota,
+                id_sensor: sensorIdParaRota,
+                codigo_serial: codigoSerial
+            };
+        }
+
+        async function postUnico(url, payload) {
+            const res = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(data.msg || data.mensagem || `Erro HTTP ${res.status}`);
+            }
+            return data;
+        }
+
+        function atualizarLabelGatilho() {
+            const selectTipo = document.getElementById("threshold-type");
+            const labelValor = document.getElementById("threshold-value-label");
+            const inputValor = document.getElementById("threshold-value");
+            if (!selectTipo || !labelValor || !inputValor) return;
+
+            if (selectTipo.value === "umidade") {
+                labelValor.textContent = "Umidade desejada (%)";
+                inputValor.placeholder = "Ex: 40";
+                inputValor.min = "0";
+                inputValor.max = "100";
+            } else {
+                labelValor.textContent = "Temperatura desejada (°C)";
+                inputValor.placeholder = "Ex: 28.5";
+                inputValor.removeAttribute("min");
+                inputValor.removeAttribute("max");
+            }
+        }
+
+        function configurarAcoesAutomacao() {
+            const btnIniciar = document.getElementById("irrigation-start");
+            const btnParar = document.getElementById("irrigation-stop");
+            const formAgendamento = document.getElementById("schedule-form");
+            const formGatilho = document.getElementById("threshold-form");
+            const selectTipoGatilho = document.getElementById("threshold-type");
+            const statusEl = document.getElementById("automation-status");
+
+            if (selectTipoGatilho && !selectTipoGatilho.dataset.boundAutomacao) {
+                selectTipoGatilho.dataset.boundAutomacao = "true";
+                selectTipoGatilho.addEventListener("change", atualizarLabelGatilho);
+                atualizarLabelGatilho();
+            }
+
+            if (btnIniciar && !btnIniciar.dataset.boundAutomacao) {
+                btnIniciar.dataset.boundAutomacao = "true";
+                btnIniciar.addEventListener("click", async (event) => {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    if (btnIniciar.dataset.enviando === "1") return;
+
+                    const sensor = obterDadosSensorAutomacao();
+                    if (!sensor) {
+                        if (statusEl) statusEl.textContent = "Selecione um sensor antes de iniciar a irrigação.";
+                        return;
+                    }
+
+                    btnIniciar.dataset.enviando = "1";
+                    btnIniciar.disabled = true;
+                    if (statusEl) statusEl.textContent = `Enviando comando para iniciar irrigação (${sensor.codigo_serial || sensor.sensorId})...`;
+
+                    try {
+                        const data = await postUnico("/iniciar/irigasao", {
+                            sensorId: sensor.sensorId
+                        });
+                        if (statusEl) {
+                            statusEl.textContent = typeof data === "string"
+                                ? data
+                                : (data.msg || data.mensagem || "Irrigação iniciada.");
+                        }
+                        if (sensor.codigo_serial) {
+                            const elIrrig = document.getElementById(`irrigacao-${sensor.codigo_serial}`);
+                            if (elIrrig) elIrrig.textContent = "Irrigando";
+                        }
+                    } catch (err) {
+                        if (statusEl) statusEl.textContent = "Erro ao iniciar irrigação: " + err.message;
+                    } finally {
+                        btnIniciar.dataset.enviando = "0";
+                        btnIniciar.disabled = false;
+                    }
+                }, true);
+            }
+
+            if (btnParar && !btnParar.dataset.boundAutomacao) {
+                btnParar.dataset.boundAutomacao = "true";
+                btnParar.addEventListener("click", async (event) => {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    if (btnParar.dataset.enviando === "1") return;
+
+                    const sensor = obterDadosSensorAutomacao();
+                    if (!sensor) {
+                        if (statusEl) statusEl.textContent = "Selecione um sensor antes de desligar a irrigação.";
+                        return;
+                    }
+
+                    btnParar.dataset.enviando = "1";
+                    btnParar.disabled = true;
+                    if (statusEl) statusEl.textContent = `Enviando comando para desligar irrigação (${sensor.codigo_serial || sensor.sensorId})...`;
+
+                    try {
+                        const data = await postUnico("/desligar/irigasao", {
+                            sensorId: sensor.sensorId
+                        });
+                        if (statusEl) {
+                            statusEl.textContent = typeof data === "string"
+                                ? data
+                                : (data.msg || data.mensagem || "Irrigação desligada.");
+                        }
+                        if (sensor.codigo_serial) {
+                            const elIrrig = document.getElementById(`irrigacao-${sensor.codigo_serial}`);
+                            if (elIrrig) elIrrig.textContent = "Desativada";
+                        }
+                    } catch (err) {
+                        if (statusEl) statusEl.textContent = "Erro ao desligar irrigação: " + err.message;
+                    } finally {
+                        btnParar.dataset.enviando = "0";
+                        btnParar.disabled = false;
+                    }
+                }, true);
+            }
+
+            if (formAgendamento && !formAgendamento.dataset.boundAutomacao) {
+                formAgendamento.dataset.boundAutomacao = "true";
+                formAgendamento.addEventListener("submit", async (event) => {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    if (formAgendamento.dataset.enviando === "1") return;
+
+                    const sensor = obterDadosSensorAutomacao();
+                    const horario = (document.getElementById("schedule-time")?.value || "").trim();
+                    const duracaoMinutos = Number(document.getElementById("schedule-duration")?.value || 0);
+
+                    if (!sensor) {
+                        if (statusEl) statusEl.textContent = "Selecione um sensor para salvar a programação.";
+                        return;
+                    }
+                    if (!horario || !Number.isFinite(duracaoMinutos) || duracaoMinutos < 1) {
+                        if (statusEl) statusEl.textContent = "Informe um horário válido e duração maior que 0 minutos.";
+                        return;
+                    }
+
+                    const submitBtn = formAgendamento.querySelector('button[type="submit"]');
+                    formAgendamento.dataset.enviando = "1";
+                    if (submitBtn) submitBtn.disabled = true;
+                    if (statusEl) statusEl.textContent = "Salvando programação de irrigação...";
+
+                    try {
+                        const data = await postUnico(
+                            `/sensor/irigasao/${encodeURIComponent(sensor.id_sensor)}`,
+                            {
+                                agendamentos: [
+                                    {
+                                        horario: horario,
+                                        duracao_minutos: duracaoMinutos,
+                                        duracao: duracaoMinutos
+                                    }
+                                ]
+                            }
+                        );
+                        if (statusEl) {
+                            statusEl.textContent = typeof data === "string"
+                                ? data
+                                : (data.msg || data.mensagem || `Programação salva (${horario} por ${duracaoMinutos} min).`);
+                        }
+                    } catch (err) {
+                        if (statusEl) statusEl.textContent = "Erro ao salvar programação: " + err.message;
+                    } finally {
+                        formAgendamento.dataset.enviando = "0";
+                        if (submitBtn) submitBtn.disabled = false;
+                    }
+                }, true);
+            }
+
+            if (formGatilho && !formGatilho.dataset.boundAutomacao) {
+                formGatilho.dataset.boundAutomacao = "true";
+                formGatilho.addEventListener("submit", async (event) => {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    if (formGatilho.dataset.enviando === "1") return;
+
+                    const sensor = obterDadosSensorAutomacao();
+                    const tipo = (document.getElementById("threshold-type")?.value || "temperatura").trim();
+                    const valorRaw = document.getElementById("threshold-value")?.value;
+                    const valor = Number(valorRaw);
+                    const duracaoMinutos = Number(document.getElementById("threshold-duration")?.value || 0);
+
+                    if (!sensor) {
+                        if (statusEl) statusEl.textContent = "Selecione um sensor para salvar a regra automática.";
+                        return;
+                    }
+                    if (valorRaw === "" || !Number.isFinite(valor)) {
+                        if (statusEl) statusEl.textContent = "Informe um valor numérico válido para o gatilho.";
+                        return;
+                    }
+                    if (tipo === "umidade" && (valor < 0 || valor > 100)) {
+                        if (statusEl) statusEl.textContent = "A umidade desejada deve estar entre 0% e 100%.";
+                        return;
+                    }
+                    if (!Number.isFinite(duracaoMinutos) || duracaoMinutos < 1) {
+                        if (statusEl) statusEl.textContent = "Informe uma duração maior que 0 minutos.";
+                        return;
+                    }
+
+                    const submitBtn = formGatilho.querySelector('button[type="submit"]');
+                    formGatilho.dataset.enviando = "1";
+                    if (submitBtn) submitBtn.disabled = true;
+
+                    const unidade = tipo === "umidade" ? "%" : "°C";
+                    const nomeParam = tipo === "umidade" ? "Umidade" : "Temperatura";
+                    if (statusEl) statusEl.textContent = `Salvando regra automática (${nomeParam} = ${valor} ${unidade})...`;
+
+                    try {
+                        const data = await postUnico(
+                            `/sensor/irigasao/gatilho/${encodeURIComponent(sensor.id_sensor)}`,
+                            {
+                                tipo: tipo,
+                                valor: valor,
+                                duracao_minutos: duracaoMinutos,
+                                duracao: duracaoMinutos,
+                                ativo: true
+                            }
+                        );
+                        if (statusEl) {
+                            statusEl.textContent = typeof data === "string"
+                                ? data
+                                : (data.msg || data.mensagem || `Regra salva: acionar por ${duracaoMinutos} min quando ${nomeParam.toLowerCase()} for ${valor} ${unidade}.`);
+                        }
+                    } catch (err) {
+                        if (statusEl) statusEl.textContent = "Erro ao salvar regra automática: " + err.message;
+                    } finally {
+                        formGatilho.dataset.enviando = "0";
+                        if (submitBtn) submitBtn.disabled = false;
+                    }
+                }, true);
+            }
+        }
+
+        // ==========================================================================
+        // 6. MODAL FLUXO EM ETAPAS (CLAIM KEY + NODEMCU AP + RECONEXÃO WI-FI)
+        // ==========================================================================
+        function abrirModalVinculo() {
+            chaveVinculoAtual = "";
+            aguardandoConfirmacaoVinculo = false;
+            document.getElementById("claim-key-display").textContent = "---";
+            document.getElementById("claim-key-resumo").textContent = "---";
+            document.getElementById("etapa1-status").textContent = "";
+            document.getElementById("provision-status").textContent = "";
+            document.getElementById("modal-vinculo").style.display = "flex";
+            voltarEtapa1();
+        }
+
+        function fecharModalVinculo() {
+            limparTimers();
+            aguardandoConfirmacaoVinculo = false;
+            document.getElementById("input-wifi-pass").value = "";
+            document.getElementById("modal-vinculo").style.display = "none";
+        }
+
+        function voltarEtapa1() {
+            limparTimers();
+            aguardandoConfirmacaoVinculo = false;
+            document.getElementById("etapa-1").style.display = "block";
+            document.getElementById("etapa-2").style.display = "none";
+            document.getElementById("etapa-3").style.display = "none";
+        }
+
+        async function gerarChaveEAvancar() {
+            const estufaId = document.getElementById("select-estufa").value;
+            const nomeSensor = document.getElementById("input-nome-sensor").value.trim();
+            const etapa1Status = document.getElementById("etapa1-status");
+            const btnGerar = document.getElementById("btn-gerar-chave");
+
+            if (!estufaId) {
+                etapa1Status.textContent = "Selecione uma estufa antes de prosseguir.";
+                return;
+            }
+
+            etapa1Status.textContent = "Gerando chave de vínculo...";
+            btnGerar.disabled = true;
+
+            try {
+                const res = await fetch("/api/dispositivos/gerar-chave-vinculo", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ estufaId, nomeSensor })
+                });
+
+                const data = await res.json();
+                if (!res.ok || !data.chave) {
+                    throw new Error(data.msg || "Não foi possível gerar a chave de vínculo.");
+                }
+
+                chaveVinculoAtual = String(data.chave);
+                document.getElementById("claim-key-display").textContent = chaveVinculoAtual;
+                document.getElementById("claim-key-resumo").textContent = chaveVinculoAtual;
+                document.getElementById("provision-status").textContent = "";
+                etapa1Status.textContent = "";
+
+                document.getElementById("etapa-1").style.display = "none";
+                document.getElementById("etapa-2").style.display = "block";
+                document.getElementById("etapa-3").style.display = "none";
+            } catch (err) {
+                console.error("Erro ao gerar chave:", err);
+                etapa1Status.textContent = err.message;
+            } finally {
+                btnGerar.disabled = false;
+            }
+        }
+
+        async function copiarClaimKey() {
+            const statusEl = document.getElementById("provision-status");
+            if (!chaveVinculoAtual) return;
+
+            try {
+                await navigator.clipboard.writeText(chaveVinculoAtual);
+                statusEl.textContent = "Código claim copiado para a área de transferência.";
+            } catch (_) {
+                statusEl.textContent = "Selecione e copie manualmente o código claim exibido acima.";
+            }
+        }
+
+        async function enviarConfigParaNodeMcu() {
+            const wifiSsid = document.getElementById("input-wifi-ssid").value.trim();
+            const wifiPass = document.getElementById("input-wifi-pass").value;
+            const provisionStatus = document.getElementById("provision-status");
+            const btnEnviar = document.getElementById("btn-enviar-nodemcu");
+
+            if (!chaveVinculoAtual) {
+                provisionStatus.textContent = "Gere uma chave de vínculo na Etapa 1 primeiro.";
+                return;
+            }
+            if (!wifiSsid || !wifiPass) {
+                provisionStatus.textContent = "Informe o SSID e a senha da rede Wi-Fi da estufa.";
+                return;
+            }
+
+            btnEnviar.disabled = true;
+            provisionStatus.textContent = "Enviando chave e credenciais para o NodeMCU...";
+
+            const controller = new AbortController();
+            const timerFetch = setTimeout(() => controller.abort(), 8000);
+
+            try {
+                const res = await fetch(NODEMCU_AP_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        chave: chaveVinculoAtual,
+                        ssid: wifiSsid,
+                        pass: wifiPass
+                    }),
+                    signal: controller.signal
+                });
+
+                if (!res.ok) {
+                    throw new Error(`O NodeMCU respondeu com status ${res.status}.`);
+                }
+
+                document.getElementById("input-wifi-pass").value = "";
+                irParaAguardarReconexao();
+            } catch (err) {
+                console.error("Erro ao enviar para NodeMCU:", err);
+                provisionStatus.textContent = "Não foi possível falar com o NodeMCU em 192.168.4.1. Verifique se está conectado à rede da placa ou cole a chave diretamente nela.";
+            } finally {
+                clearTimeout(timerFetch);
+                btnEnviar.disabled = false;
+            }
+        }
+
+        function irParaAguardarReconexao() {
+            document.getElementById("input-wifi-pass").value = "";
+            document.getElementById("etapa-1").style.display = "none";
+            document.getElementById("etapa-2").style.display = "none";
+            document.getElementById("etapa-3").style.display = "block";
+
+            aguardandoConfirmacaoVinculo = true;
+            const wsVinculoStatus = document.getElementById("websocket-vinculo-status");
+            if (wsVinculoStatus) {
+                wsVinculoStatus.textContent = socket.connected
+                    ? "Conectado ao tempo real. Aguardando o NodeMCU concluir a autenticação..."
+                    : "Reconecte-se ao seu Wi-Fi normal para restabelecer o WebSocket e aguardar a autenticação.";
+            }
+
+            iniciarContagemTimeout();
+        }
+
+        function iniciarContagemTimeout() {
+            limparTimers();
+            tempoRestanteSegundos = 180;
+            document.getElementById("cronometro-texto").innerText = "03:00";
+            
+            cronometroInterval = setInterval(() => {
+                tempoRestanteSegundos--;
+                const mins = Math.floor(tempoRestanteSegundos / 60).toString().padStart(2, '0');
+                const secs = (tempoRestanteSegundos % 60).toString().padStart(2, '0');
+                document.getElementById("cronometro-texto").innerText = `${mins}:${secs}`;
+
+                if (tempoRestanteSegundos <= 0) {
+                    aguardandoConfirmacaoVinculo = false;
+                    limparTimers();
+                    const wsVinculoStatus = document.getElementById("websocket-vinculo-status");
+                    if (wsVinculoStatus) {
+                        wsVinculoStatus.textContent = "Tempo limite esgotado (3 minutos). Verifique se o NodeMCU conectou ao Wi-Fi e tente novamente.";
+                    }
+                }
+            }, 1000);
+        }
+
+        function limparTimers() {
+            if (cronometroInterval) clearInterval(cronometroInterval);
+            if (timeoutVinculo) clearTimeout(timeoutVinculo);
+            cronometroInterval = null;
+            timeoutVinculo = null;
+        }
+
+        function cancelarVinculoManual() {
+            aguardandoConfirmacaoVinculo = false;
+            limparTimers();
+            fecharModalVinculo();
+        }
+
+        // Executar inicialização
+        window.addEventListener("DOMContentLoaded", () => {
+            configurarAcoesAutomacao();
+            configurarControlesGrafico();
+            carregarDadosPainel();
+        });
     </script>
+    <script src="/gerenciamento.js"></script>
 </body>
 </html>

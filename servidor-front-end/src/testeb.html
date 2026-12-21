@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teste Direto ESP32-CAM BLE</title>
+  <style>
+    body { font-family: sans-serif; max-width: 450px; margin: 20px auto; padding: 15px; background: #f0f2f5; }
+    .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    button { width: 100%; padding: 12px; margin: 8px 0; border: none; border-radius: 6px; background: #0066cc; color: white; font-weight: bold; cursor: pointer; }
+    button:disabled { background: #ccc; }
+    input { width: 100%; padding: 10px; margin: 8px 0; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; }
+    #log { background: #1e1e1e; color: #00ff66; padding: 10px; border-radius: 6px; font-family: monospace; font-size: 11px; height: 180px; overflow-y: auto; white-space: pre-wrap; margin-top: 10px; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h2>Teste de Envio ESP32-CAM</h2>
+  <button id="btnConectar">1. Conectar via BLE</button>
+  
+  <input type="text" id="txtInput" value="TESTE123">
+  <button id="btnEnviar" disabled>2. Enviar Dados (Forçar Escrita)</button>
+
+  <div id="log">Aguardando ação...</div>
+</div>
+
+<script>
+  const SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+  const RX_UUID      = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+
+  let gattDevice = null;
+  let rxChar = null;
+
+  const logEl = document.getElementById('log');
+  function log(txt) {
+    logEl.textContent += `\n> ${txt}`;
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  document.getElementById('btnConectar').addEventListener('click', async () => {
+    try {
+      log('Buscando dispositivo...');
+      gattDevice = await navigator.bluetooth.requestDevice({
+        filters: [{ services: [SERVICE_UUID] }],
+        optionalServices: [SERVICE_UUID]
+      });
+
+      log('Conectando ao GATT...');
+      const server = await gattDevice.gatt.connect();
+
+      log('Buscando serviço...');
+      const service = await server.getPrimaryService(SERVICE_UUID);
+
+      log('Buscando característica RX (Escrita)...');
+      rxChar = await service.getCharacteristic(RX_UUID);
+
+      log('PRONTO! Característica obtida com sucesso.');
+      document.getElementById('btnEnviar').disabled = false;
+    } catch (e) {
+      log(`ERRO CONEXÃO: ${e.message}`);
+    }
+  });
+
+  document.getElementById('btnEnviar').addEventListener('click', async () => {
+    const valor = document.getElementById('txtInput').value;
+    if (!rxChar) {
+      log('Erro: Sem característica de escrita!');
+      return;
+    }
+
+    try {
+      log(`Tentando escrever: "${valor}"...`);
+      const buffer = new TextEncoder().encode(valor);
+      
+      // Tenta primeiro o método com confirmação
+      await rxChar.writeValue(buffer);
+      log('Escrita confirmada pelo protocolo!');
+    } catch (e) {
+      log(`Falha no writeValue, tentando sem resposta...`);
+      try {
+        const buffer = new TextEncoder().encode(valor);
+        await rxChar.writeValueWithoutResponse(buffer);
+        log('Enviado sem resposta!');
+      } catch (err) {
+        log(`ERRO CRÍTICO NO ENVIO: ${err.message}`);
+      }
+    }
+  });
+</script>
+
+</body>
+</html>
